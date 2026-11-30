@@ -444,6 +444,33 @@ func TestStringsUtil(t *testing.T) {
 			t.Log("delimiter not found")
 		}
 	})
+
+	t.Run("string cut last", func(t *testing.T) {
+		before, after, found := strings.CutLast("archive.tar.gz", ".")
+		assert.True(t, found)
+		t.Logf("before=%s, after=%s", before, after)
+
+		// CutLast 子 str 与原 str 共享底层内存. 如果原 str 是一整段几 MB 的响应体, 只切出末尾几个字符并长期持有, 整段内存都无法释放
+		// 必要时用 strings.Clone 断开引用
+		cp := strings.Clone(after)
+		t.Log("copied after:", cp)
+	})
+
+	t.Run("string lines", func(t *testing.T) {
+		// strings.Split: all line headers (slice) in memory
+		// strings.Lines: only one line in memory
+		// bufio.Scanner: stream read, but only support max 64KB of line
+		content := `line1
+line2
+line3
+`
+		t.Log("split lines:")
+		for line := range strings.Lines(content) {
+			if line = strings.TrimSuffix(line, "\n"); len(line) > 0 {
+				t.Log(line)
+			}
+		}
+	})
 }
 
 func TestTimeUtil(t *testing.T) {
