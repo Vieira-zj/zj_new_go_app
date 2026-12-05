@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"time"
 )
 
 func CopyDir(srcDir, dstDir string) error {
@@ -97,6 +98,29 @@ func GetMimeTypeByExt(path string) string {
 	}
 	return ""
 }
+
+func DrainAndCloseBody(body io.ReadCloser) {
+	// net/http 只能在当前响应体完全读取后, 才能找到下一个响应的开始位置.
+	// 这意味着: 如果你没有完全读取响应体就关闭连接, net/http 无法复用这个连接.
+	drainDone := make(chan struct{}, 1)
+
+	go func() {
+		io.CopyN(io.Discard, body, 256<<10)
+		drainDone <- struct{}{}
+	}()
+
+	go func() {
+		select {
+		case <-drainDone:
+			// 读取完成, 连接可以复用
+		case <-time.After(50 * time.Millisecond):
+			// 超时, 放弃复用
+		}
+		body.Close()
+	}()
+}
+
+// Load config with wrapped general error.
 
 type Config struct {
 	Address string

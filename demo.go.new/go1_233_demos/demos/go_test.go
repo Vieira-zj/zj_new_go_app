@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"iter"
 	"maps"
 	"math"
 	"os"
@@ -417,6 +418,40 @@ func TestSlicesSort(t *testing.T) {
 }
 
 func TestIteratorOp(t *testing.T) {
+	counter := func(n int) iter.Seq[int] {
+		return func(yield func(int) bool) {
+			for i := range n {
+				if !yield(i) {
+					return
+				}
+			}
+		}
+	}
+
+	t.Run("push iterator", func(t *testing.T) {
+		for i := range counter(3) {
+			t.Log("number:", i)
+		}
+	})
+
+	t.Run("pull interator", func(t *testing.T) {
+		// pull in 2 batch
+		next, stop := iter.Pull(counter(10))
+		defer stop()
+
+		t.Log("1st batch")
+		for range 6 {
+			if v, ok := next(); ok {
+				t.Log("number:", v)
+			}
+		}
+
+		t.Log("2nd batch")
+		for v, ok := next(); ok; v, ok = next() {
+			t.Log("number:", v)
+		}
+	})
+
 	t.Run("slice iterator", func(t *testing.T) {
 		slice := []int{1, 2, 3}
 		it := slices.All(slice)
